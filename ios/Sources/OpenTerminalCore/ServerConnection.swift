@@ -40,9 +40,15 @@ public struct ServerConnection: Equatable, Sendable {
         }
         return parts.url!
     }
-    public func researchURL(symbol: String) -> URL {
+    public func inboxURL() -> URL {
+        var parts = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
+        parts.path = "/"; parts.queryItems = [URLQueryItem(name: "inbox", value: "1")]
+        return parts.url!
+    }
+    public func researchURL(symbol: String, kind: String? = nil, id: Int? = nil) -> URL {
         var parts = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
         parts.path = "/"; parts.queryItems = [URLQueryItem(name: "research", value: symbol)]
+        if let kind, let id, id > 0 { parts.queryItems! += [URLQueryItem(name: "recordKind", value: kind), URLQueryItem(name: "recordId", value: String(id))] }
         return parts.url!
     }
 }

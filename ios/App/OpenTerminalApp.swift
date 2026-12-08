@@ -30,6 +30,7 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 private struct SignInView: View {
     @EnvironmentObject private var model: TerminalModel
     @ViewState<String> private var password = ""
+    @ViewState<Bool> private var inbox = false
     var body: some View {
         NavigationStack {
             Form {
@@ -49,7 +50,8 @@ private struct SignInView: View {
                 } footer: {
                     Text("Connect to the Mac’s HTTPS web address with Tailscale enabled. Remember this device stores a revocable device token in Keychain; your owner password and the server API key are never saved on the phone.")
                 }
-            }.navigationTitle("Connect")
+                Section { Button("Local research drafts") { inbox = true } }
+            }.navigationTitle("Connect").sheet(isPresented: $inbox) { InboxView(terminal: model) }
         }
     }
 }

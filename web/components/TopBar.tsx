@@ -5,6 +5,7 @@ import { usePollingQuery as useQuery } from "../lib/use-polling-query";
 import { useEffect, useState } from "react";
 import { apiGet } from "../lib/api";
 import { useTerminal } from "../store/terminal";
+import {InboxLauncher} from "./ResearchInbox";
 import DisplaySettings from "./DisplaySettings";
 import { useInterface } from "../store/interface";
 import PwaSupport from "./PwaSupport";
@@ -68,6 +69,7 @@ export default function TopBar() {
         {activeSymbol} {ui("— search symbols, features…")} <span className="float-right">⌘K</span>
       </button>
       <button className="term-btn" aria-label={ui("Research {symbol}", { symbol: activeSymbol })} onClick={() => useTerminal.getState().openResearch(activeSymbol)}>{ui("Research")}</button>
+      <InboxLauncher />
       <DisplaySettings />
       <PwaSupport />
       <button className="term-btn" onClick={async()=>{await fetch("/api/session",{method:"DELETE"});window.location.assign("/login");}}>{ui("Sign out")}</button>

@@ -103,7 +103,13 @@ export function createTerminalStore(storage?: StateStorage, display = useDisplay
       },
       dismissPanelNotice: () => set({ lastAddedWidgetId: null, lastRemovedPanel: null }),
       openResearch: (symbol,target) => { const sym = normalizeSymbol(symbol); if (sym) { get().setActiveSymbol(sym); set({ researchSymbol: sym, researchTarget: target??null, commandOpen: false }); if(typeof window!=="undefined")window.history.replaceState(null,"",researchLink(sym,target)); } },
-      closeResearch: () => {set({ researchSymbol: null,researchTarget:null });if(typeof window!=="undefined")window.history.replaceState(null,"",window.location.pathname);},
+      closeResearch: () => {set({ researchSymbol: null,researchTarget:null });if(typeof window!=="undefined") {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('research')) {
+          for (const key of ['research', 'recordKind', 'recordId', 'paragraph']) url.searchParams.delete(key);
+          window.history.replaceState(null, "", url);
+        }
+      }},
       setMobileView: (mobileView) => set({ mobileView }),
       setActiveSymbol: (s) => { const sym = normalizeSymbol(s); if (sym) set((st) => activePatch(st, { activeSymbol: sym })); },
       setCommandOpen: (open) => set({ commandOpen: open }),

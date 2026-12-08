@@ -84,3 +84,15 @@ Ordinary `swift test` skips the eleven backend tests; only the harness supplies 
 ## Distribution
 
 The repository includes a shared scheme, app icon and UserDefaults required-reason privacy manifest. Before a TestFlight/App Store upload, use your Apple Developer team, configure signing and App Store Connect metadata for your deployment, and verify on a real device. This repository does not contain signing credentials or claim that the app is already distributed. Apple's [app icon guide](https://developer.apple.com/documentation/xcode/configuring-your-app-icon) and [required-reason API documentation](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype) describe the relevant project resources.
+
+## Shared opportunity cards
+
+Company research → Opportunity checklist opens a native editor for the same server card used by the web app. Status, reason, currency/buy range, catalyst and review date sync on save. Existing thesis/valuation links are preserved; manage those links in Full company research. Version and record identity checks reject stale edits, including a card deleted and recreated on another device. Explicit reload replaces the draft; closing with unsaved edits and deletion require confirmation. Changes and earnings expectation scorecards are available through Full company research in the mobile browser. See [research workflow](../docs/research-workflow.md).
+
+## Research inbox and share extension
+
+The app toolbar opens **Research inbox**. Collect a title, optional symbol, link, excerpt and thought; local drafts persist separately for each server, even after sign-out. The connection screen offers **Local research drafts** while offline. Upload manually when connected; failed or interrupted uploads preserve the draft, and stable capture IDs prevent duplicate server records. Uploaded items can be organized into research notes or new opportunity cards in the web inbox. Today also offers review, price-range and upcoming-earnings tasks with completion and snooze actions.
+
+`OpenTerminalShare` is an embedded Share extension for URLs and text. It writes only local drafts into the App Group; it never shares device credentials or uploads in the background. Open the signed-in app inbox once to set the share destination. Configure the project-level `OPENTERMINAL_BUNDLE_IDENTIFIER` and `OPENTERMINAL_APP_GROUP`, the same signing team, and the same registered App Group for both targets before installing. The app and extension have matching App Group entitlements and required-reason privacy manifests. Default IDs are examples to replace for your team. The existing simulator CI build now includes the extension via its target dependency.
+
+See [the workflow guide](../docs/research-workflow.md) for retention, conflict behavior and offline limits. Model tests and macOS SwiftUI typechecking do not validate the iOS-only share controller; build with full Xcode and exercise the system share sheet on a device before distributing.

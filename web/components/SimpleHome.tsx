@@ -1,4 +1,5 @@
 "use client";
+import {OpportunityBoard} from "./OpportunityPlan";
 import { useState } from "react";
 import { usePollingQuery as useQuery } from "../lib/use-polling-query";
 import { useI18n } from "../lib/use-i18n";
@@ -11,6 +12,7 @@ import { valuePortfolio } from "../lib/valuation";
 import { useAdaptiveRefresh } from "../lib/use-adaptive-refresh";
 import type { AlertRule } from "../lib/alerts";
 import type { Briefing } from "./widgets/BriefingWidget";
+import TodayWidget from "./widgets/TodayWidget";
 import AlertsWidget from "./widgets/AlertsWidget";
 import WidgetErrorBoundary from "./WidgetErrorBoundary";
 import SharedWatchlistControls from "./SharedWatchlistControls";
@@ -26,6 +28,7 @@ export function SimpleNavigation({ mobile = false }: { mobile?: boolean }) {
 function QueryFeedback({ loading, error, retry, hasData = false, updatedAt, fetching = false }: { loading: boolean; error: Error | null; retry: () => void; hasData?:boolean;updatedAt?:number;fetching?:boolean }) {
   return <DataStatus loading={loading} fetching={fetching} error={error} hasData={hasData} updatedAt={updatedAt} onRefresh={retry} />;
 }
+function ResearchTasks(){const {t}=useI18n(),[open,setOpen]=useState(false);return <details className="simple-card" onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t('Research tasks')}</summary>{open&&<TodayWidget/>}</details>;}
 function MarketBriefing() {
   const { t } = useI18n(), watchlist = useTerminal(s => s.watchlist), symbols = watchlist.slice(0, 12);
   const q = useQuery({ queryKey: ["simple-briefing", symbols.join(",")], queryFn: () => apiGet<Briefing>(`/api/briefings/current?symbols=${symbolsParam(symbols)}&mode=pre-market`), enabled: !!symbols.length, staleTime: 60000 });
@@ -44,6 +47,7 @@ function SimpleWatchlist({ preview = false }: { preview?: boolean }) {
   const symbols = preview ? watchlist.slice(0, 5) : watchlist;
   return <div ref={polling.ref}>
     {!preview && <SharedWatchlistControls />}
+    {!preview && <OpportunityBoard symbols={watchlist}/>}
     {shared.mutation.error && <p role="alert">{shared.mutation.error.message}</p>}
     {!preview && <form className="simple-add" onSubmit={e => { e.preventDefault(); const symbol = normalizeSymbol(input); if (!symbol) { setInvalid(true); return; } shared.add(symbol); setInput(""); setInvalid(false); }}>
       <label>{t("Add ticker")}<input aria-invalid={invalid} maxLength={20} value={input} placeholder="AAPL" onChange={e => setInput(e.target.value)} /></label><button className="term-btn">{t("Add")}</button>
@@ -88,7 +92,7 @@ export default function SimpleHome() {
   return <div className="simple-home">
     <SimpleNavigation />
     <div className="simple-heading"><h1>{t(PAGE_LABELS[page])}</h1>{page === "today" && <details><summary>{t("Customize home")}</summary><div className="simple-customize">{SIMPLE_CARDS.map(card => <label key={card}><input type="checkbox" checked={cards.includes(card)} onChange={e => useTerminal.getState().setSimpleCards(e.target.checked ? [...cards, card] : cards.filter(c => c !== card))} /> {t(CARD_LABELS[card])}</label>)}</div></details>}</div>
-    {page === "today" ? <div className="simple-grid">{cards.map(card => <section className={`simple-card simple-card-${card}`} key={card} aria-label={t(CARD_LABELS[card])}><h2>{t(CARD_LABELS[card])}</h2><WidgetErrorBoundary name={t(CARD_LABELS[card])}>{card === "briefing" ? <MarketBriefing /> : card === "watchlist" ? <SimpleWatchlist preview /> : card === "holdings" ? <SimpleHoldings preview /> : <AlertsSummary />}</WidgetErrorBoundary></section>)}{!cards.length && <p>{t("Choose cards in Customize home.")}</p>}</div>
+    {page === "today" ? <div className="simple-grid"><ResearchTasks/>{cards.map(card => <section className={`simple-card simple-card-${card}`} key={card} aria-label={t(CARD_LABELS[card])}><h2>{t(CARD_LABELS[card])}</h2><WidgetErrorBoundary name={t(CARD_LABELS[card])}>{card === "briefing" ? <MarketBriefing /> : card === "watchlist" ? <SimpleWatchlist preview /> : card === "holdings" ? <SimpleHoldings preview /> : <AlertsSummary />}</WidgetErrorBoundary></section>)}{!cards.length && <p>{t("Choose cards in Customize home.")}</p>}</div>
       : <section className="simple-card" aria-label={t(PAGE_LABELS[page])}><WidgetErrorBoundary key={page} name={t(PAGE_LABELS[page])}>{page === "watchlist" ? <SimpleWatchlist /> : page === "holdings" ? <SimpleHoldings /> : page === "alerts" ? <AlertsWidget /> : <><p>{t("Search for a company or open your selected symbol.")}</p><div className="simple-add"><button className="term-btn" onClick={() => useTerminal.getState().setCommandOpen(true)}>{t("Search symbols")}</button><button className="term-btn" onClick={() => useTerminal.getState().openResearch(symbol)}>{t("Research {symbol}", { symbol })}</button></div></>}</WidgetErrorBoundary></section>}
   </div>;
 }

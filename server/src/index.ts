@@ -1,3 +1,5 @@
+import {researchActionsRouter} from './routes/research-actions.js';
+import {researchWorkflowRouter} from './routes/research-workflow.js';
 import {walkforwardRouter} from "./routes/walkforward.js";
 import {recoverWalkforward,stopWalkforward} from "./walkforward-jobs.js";
 import {optionPositionsRouter} from "./routes/option-positions.js";
@@ -85,6 +87,8 @@ const historyReads=rateLimit({windowMs:60000,max:240}),historyWrites=rateLimit({
 app.use("/api/history-library",requireApiKey,express.json({limit:"700kb"}),(req,res,next)=>(req.method==='GET'?historyReads:historyWrites)(req,res,next),historyLibraryRouter);
 app.use("/api/account-import",requireApiKey,express.json({limit:"700kb"}),rateLimit({windowMs:60000,max:60}),accountImportRouter);
 app.use(express.json());
+app.use("/api/research-actions",requireApiKey,rateLimit({windowMs:60000,max:120}),researchActionsRouter);
+app.use("/api/research-workflow",requireApiKey,rateLimit({windowMs:60000,max:120}),researchWorkflowRouter);
 app.use("/api/mobile-auth", requireApiKey, rateLimit({windowMs:60000,max:120}), mobileAuthRouter);
 app.use("/api/mobile", requireApiKey, mobileRouter);
 app.use("/api/watchlists", requireApiKey, watchlistsRouter);

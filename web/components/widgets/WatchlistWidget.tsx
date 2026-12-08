@@ -1,4 +1,5 @@
 "use client";
+import {OpportunityBoard} from "../OpportunityPlan";
 import { useI18n } from "../../lib/use-i18n";
 
 import { usePollingQuery as useQuery } from "../../lib/use-polling-query";
@@ -37,6 +38,7 @@ export default function WatchlistWidget() {
   return (
     <div ref={polling.ref}>
       <SharedWatchlistControls />
+      <OpportunityBoard symbols={watchlist}/>
       {shared.mutation.error && <p role="alert">{shared.mutation.error.message}</p>}
       {!shared.id && <SavedControls kind="groups" value={watchlist} onLoad={value=>useTerminal.getState().setWatchlist(value as string[])} />}
       <form
