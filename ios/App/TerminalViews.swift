@@ -19,6 +19,12 @@ struct TerminalTabs: View {
         }.task(id: phase) {
             guard phase == .active else { return }
             await model.registerExistingPush()
+        }.task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                await model.researchInbox.refreshAndUpload()
+                do { try await Task.sleep(for: .seconds(30)) } catch { break }
+            }
         }
     }
 }

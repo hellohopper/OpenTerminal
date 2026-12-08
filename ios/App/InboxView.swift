@@ -4,6 +4,7 @@ import OpenTerminalCore
 struct InboxView: View {
     @StateObject private var inbox: InboxModel
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var terminal: TerminalModel
     @ViewState<Bool> private var discard = false
     @ViewState<Bool> private var leaving = false
     init(terminal: TerminalModel, symbol: String? = nil) { _inbox = StateObject(wrappedValue: InboxModel(terminal: terminal, symbol: symbol)) }
@@ -33,6 +34,7 @@ struct InboxView: View {
                     Button("Reload local drafts") { inbox.reloadLocal() }.disabled(inbox.busy)
                     ForEach(inbox.local) { value in Button { inbox.select(value) } label: { VStack(alignment: .leading) { Text(value.title.isEmpty ? nativeText("Untitled capture") : value.title); Text(value.symbol ?? "—").font(.caption) } }.disabled(inbox.busy) }
                 }
+                if terminal.signedIn { Section { NavigationLink("Share and upload queue") { ResearchInboxView() } } }
                 Section("Uploaded research") {
                     Button("Reload inbox") { Task { await inbox.loadRemote() } }.disabled(!inbox.canUpload)
                     Text("Organize uploaded items into notes or opportunity cards in the web inbox.").font(.caption)

@@ -17,7 +17,7 @@ export const inboxInput=z.object({
   },'Use an HTTP or HTTPS source link without credentials.'),
   excerpt:z.string().max(10000),note:z.string().max(4000),capturedAt:z.string().datetime(),
 }).refine(v=>!!(v.url||v.excerpt.trim()||v.note.trim()),'Add a source link, excerpt or thought.');
-export type Inbox=z.infer<typeof inboxInput>&{receivedAt:string;status:'inbox'|'archived';conversion:{kind:'journal'|'opportunity';id:number;symbol:string;inputVersion:number;reason:string}|null};
+export type Inbox=z.infer<typeof inboxInput>&{receivedAt:string;image?:string|null;inputHash?:string;status:'inbox'|'archived';conversion:{kind:'journal'|'opportunity';id:number;symbol:string;inputVersion:number;reason:string}|null};
 type Quote={symbol:string;price:number|null;currency?:string|null;stale?:boolean;retrievedAt?:string};
 type Earnings={symbol:string;nextEarningsDate:number|null};
 export function opportunityTasks(rows:RecordRow<Opportunity>[],quotes:Quote[],earnings:Earnings[],now=new Date(),includeDue=true):TodayTask[]{

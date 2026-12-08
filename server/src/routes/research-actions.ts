@@ -6,6 +6,7 @@ import {asyncRoute} from '../async-route.js';
 import {records,addRecord,updateRecord,removeRecord} from '../records.js';
 import {calendarDate,digest,opportunityInput} from '../research-workflow.js';
 import {decisionInput,inboxInput,type Decision,type Inbox} from '../research-actions.js';
+import {normalizeInbox,type InboxItem} from '../research-inbox.js';
 import {symbolSchema} from '../validation.js';
 export const researchActionsRouter=Router();
 const revision=z.object({version:z.number().int().positive().safe()});
@@ -44,25 +45,30 @@ researchActionsRouter.post('/decisions/:id/review',asyncRoute(async(req,res)=>{
   }catch(e){fail(res,e);}
 }));
 researchActionsRouter.get('/inbox',asyncRoute(async(req,res)=>{
-  try{const symbol=req.query.symbol?symbolSchema.parse(req.query.symbol):null;res.json((await records<Inbox>('research-inbox')).filter(r=>!symbol||r.payload.symbol===symbol));}catch(e){fail(res,e);}
+  try{const symbol=req.query.symbol?symbolSchema.parse(req.query.symbol):null;res.json((await records<Inbox|InboxItem>('research-inbox')).map(r=>{const {image,inputHash,...payload}=normalizeInbox(r.payload);return {...r,payload:{...payload,hasImage:!!image}};}).filter(r=>!symbol||r.payload.symbol===symbol));}catch(e){fail(res,e);}
 }));
 researchActionsRouter.post('/inbox',asyncRoute(async(req,res)=>{
-  try{const p=inboxInput.parse(req.body),row=await db.transaction(()=>capture('research-inbox',p.captureId,p,async()=>({...p,receivedAt:new Date().toISOString(),status:'inbox' as const,conversion:null})))();res.json(row);}catch(e){fail(res,e);}
+  try{const p=inboxInput.parse(req.body),row=await db.transaction(async()=>{
+    const other=await db.prepare('SELECT id FROM research_records WHERE kind=? AND record_key=?').get('inbox-receipt',p.captureId);
+    if(other||(await records<Inbox|InboxItem>('research-inbox')).some(r=>normalizeInbox(r.payload).captureId===p.captureId&&normalizeInbox(r.payload).inputHash))throw new Error('This capture was already uploaded with different content. Start a new capture.');
+    return capture('research-inbox',p.captureId,p,async()=>({...p,receivedAt:new Date().toISOString(),status:'inbox' as const,conversion:null}));
+  })();res.json(row);}catch(e){fail(res,e);}
 }));
 researchActionsRouter.post('/inbox/:id/state',asyncRoute(async(req,res)=>{
-  try{const id=idParam(req.params.id),p=revision.extend({status:z.enum(['inbox','archived'])}).parse(req.body);await db.transaction(async()=>{const row=await rowById<Inbox>('research-inbox',id);if(!row||row.version!==p.version)throw new Error('Inbox item changed. Reload before editing.');await updateRecord('research-inbox',id,p.version,{...row.payload,status:p.status});})();res.json({ok:true});}catch(e){fail(res,e);}
+  try{const id=idParam(req.params.id),p=revision.extend({status:z.enum(['inbox','archived'])}).parse(req.body);await db.transaction(async()=>{const row=await rowById<Inbox|InboxItem>('research-inbox',id);if(!row||row.version!==p.version)throw new Error('Inbox item changed. Reload before editing.');await updateRecord('research-inbox',id,p.version,{...normalizeInbox(row.payload),status:p.status});})();res.json({ok:true});}catch(e){fail(res,e);}
 }));
 researchActionsRouter.post('/inbox/:id/convert',asyncRoute(async(req,res)=>{
   try{const id=idParam(req.params.id),p=revision.extend({kind:z.enum(['journal','opportunity']),symbol:symbolSchema,reason:z.string().trim().max(2000).default('')}).parse(req.body);
     const result=await db.transaction(async()=>{
-      const row=await rowById<Inbox>('research-inbox',id);if(!row)throw new Error('Inbox item is unavailable.');
-      const prior=row.payload.conversion;
+      const row=await rowById<Inbox|InboxItem>('research-inbox',id);if(!row)throw new Error('Inbox item is unavailable.');
+      const source=normalizeInbox(row.payload);
+      const prior=source.conversion;
       if(prior){if(prior.kind===p.kind&&prior.symbol===p.symbol&&prior.inputVersion===p.version&&prior.reason===p.reason)return prior;throw new Error('This item has already been organized. Open its saved record.');}
       if(row.version!==p.version)throw new Error('Inbox item changed. Reload before editing.');
-      const source=row.payload;let targetId:number;
+      let targetId:number;
       if(p.kind==='journal'){
         const body=[source.url,source.excerpt,source.note,`Inbox #${id} · captured ${source.capturedAt}`].filter(Boolean).join('\n\n');
-        targetId=Number((await db.prepare('INSERT INTO journal_entries (symbol,title,body,kind,image,version) VALUES (?,?,?,?,?,?)').run(p.symbol,source.title,body,'research',null,randomUUID())).lastInsertRowid);
+        targetId=Number((await db.prepare('INSERT INTO journal_entries (symbol,title,body,kind,image,version) VALUES (?,?,?,?,?,?)').run(p.symbol,source.title,body,'research',source.image??null,randomUUID())).lastInsertRowid);
       }else{
         if(!p.reason)throw new Error('Write a reason before creating an opportunity.');const cards=await records<any>('opportunity');
         if(cards.some(r=>r.payload.symbol===p.symbol))throw new Error('This company already has an opportunity card. Open it to merge your notes.');

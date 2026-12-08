@@ -28,11 +28,6 @@ struct InboxRow: Decodable, Identifiable, Sendable {
             else { store = nil }
         } catch { store = nil; storageError = error.localizedDescription }
         if store == nil && storageError == nil { storageError = nativeText("Enter a server address before collecting local research.") }
-        #if os(iOS)
-        if terminal.signedIn, let server, let group = Bundle.main.object(forInfoDictionaryKey: "InboxAppGroup") as? String {
-            UserDefaults(suiteName: group)?.set(server.origin.absoluteString, forKey: "inbox-server")
-        }
-        #endif
         reloadLocal()
     }
     var canUpload: Bool { terminal.signedIn && terminal.sessionID == session && terminal.server == server && !busy }

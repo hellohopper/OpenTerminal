@@ -60,8 +60,8 @@ iOS 顶栏“研究收件箱”提供多份本机草稿。即使恢复登录因�
 
 ### iOS 系统分享入口
 
-仓库包含 `OpenTerminalShare` 扩展目标并嵌入主应用。系统分享菜单接收一个网页链接或纯文字，先存本机，不包含 API 密钥或设备令牌，也不联网上传。首次使用前，在已登录应用中打开收件箱，确定分享目的服务器；分享界面显示目的服务器，之后也能离线收集。上传和整理仍在主应用/网页中完成。
+系统分享菜单通过 `OpenTerminalShare` 保存链接、文字或一张截图。分享内容先进入本机的“分享与上传队列”。在已登录的应用里确认上传后，网页顶栏的收件箱和专业版 **INBOX** 面板都会看到同一份资料。通过任一入口整理成笔记都会保留截图，并防止重复创建笔记。
 
-签名时需在项目级设置 `OPENTERMINAL_BUNDLE_IDENTIFIER` 和 `OPENTERMINAL_APP_GROUP`，并给主应用和分享扩展配置同一开发者团队、同一个可用 App Group；两个目标的 entitlement 和 Info.plist 引用相同变量。主应用 bundle ID 与扩展的 `.share` ID 由同一个变量派生。启用共享容器前创建的独立应用容器草稿不会自动迁移，应先上传或导出其内容。
+分享队列还支持快速收集及研究笔记的“保留在离线收件箱”。绑定当前服务器的队列项目会在应用活跃时重试，退出登录会清理这些队列项目。应用内收件箱另外提供手动上传的可编辑本机草稿，按服务器分开保留。
 
-扩展依照 Apple 的[分享扩展完成回调](https://developer.apple.com/documentation/social/slcomposeserviceviewcontroller/didselectpost())和[共享容器说明](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/ExtensionScenarios.html)实现；隐私清单包含 [App Group UserDefaults 的使用理由](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)。当前环境仅有 Command Line Tools：已检查模型、SwiftUI 类型及项目引用，完整 iOS/分享扩展编译、签名和系统分享流程仍需 Xcode 或 CI/真机验证。
+主应用和分享扩展使用相同的 `RESEARCH_APP_GROUP` 设置。完整签名与真机验证仍需 Xcode 和对应团队的 App Group。有关分享扩展、复合提醒、通用预测评分与每周组合报告，请参阅[扩展工作流说明](research-workflow-suite.md)。

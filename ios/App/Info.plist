@@ -63,6 +63,8 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>InboxAppGroup</key>
-	<string>$(OPENTERMINAL_APP_GROUP)</string>
+	<string>$(RESEARCH_APP_GROUP)</string>
+	<key>OpenTerminalAppGroup</key>
+	<string>$(RESEARCH_APP_GROUP)</string>
 </dict>
 </plist>

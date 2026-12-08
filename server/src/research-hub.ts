@@ -1,12 +1,12 @@
 import {db} from './db.js';
 import {records} from './records.js';
 export type ResearchEntry={kind:string;id:number;symbol:string;title:string;updatedAt:string;body:string;details:unknown;paragraphs?:{id:string;text:string}[];truncated?:boolean};
-export const researchKinds=['decision','research-inbox','opportunity','earnings-expectation','thesis-rule','journal','thesis','thesis-history','valuation-scenario','filing','filing-document','filing-annotation','earnings-review','paper-order','option-lot'] as const;
+export const researchKinds=['compound-rule','forecast','decision','research-inbox','opportunity','earnings-expectation','thesis-rule','journal','thesis','thesis-history','valuation-scenario','filing','filing-document','filing-annotation','earnings-review','paper-order','option-lot'] as const;
 export function researchEntry(kind:string,row:any,documents:any[]=[]):ResearchEntry|null{
  const p=row.payload??row,doc=kind==='filing-annotation'?documents.find(d=>d.id===p.documentId)?.payload:null;
  const symbol=p.symbol??p.input?.symbol??p.filing?.symbol??p.card?.symbol??doc?.filing?.symbol;if(typeof symbol!=='string')return null;
  const title=(kind==='decision'?`${symbol} · ${p.action} · ${p.capturedAt}`:kind==='opportunity'?`${symbol} opportunity`:kind==='earnings-expectation'?`${symbol} expectations · ${p.periodEnd}`:null)??p.title??p.name??p.card?.title??p.thesis?.card?.title??(p.filing?`${p.filing.form} · ${p.filing.filedAt}`:p.form?`${p.form} · ${p.filedAt}`:kind==='filing-annotation'?`Annotation ${p.paragraphId}`:`${p.side??''} ${p.type??kind} ${p.quantity??''}`);
- const {paragraphs,...details}=p;return {kind,id:row.id,symbol,title:String(title),updatedAt:row.updated_at??p.createdAt??'',body:kind==='journal'?p.body:JSON.stringify(p),details,paragraphs:kind==='filing-document'?paragraphs:undefined,truncated:p.truncated};
+ const {paragraphs,...details}=kind==='research-inbox'?{...p,image:undefined,inputHash:undefined,hasImage:!!p.image}:p;return {kind,id:row.id,symbol,title:String(title),updatedAt:row.updated_at??p.createdAt??'',body:kind==='journal'?p.body:JSON.stringify(kind==='research-inbox'?details:p),details,paragraphs:kind==='filing-document'?paragraphs:undefined,truncated:p.truncated};
 }
 export async function researchEntries(symbol?:string){const documents=await records<any>('filing-document'),entries:ResearchEntry[]=[];for(const kind of researchKinds){if(kind==='journal')continue;for(const row of kind==='filing-document'?documents:await records(kind)){const entry=researchEntry(kind,row,documents);if(entry&&(!symbol||entry.symbol===symbol))entries.push(entry);}}
  const triggers=await db.prepare(`SELECT * FROM price_alert_events ${symbol?'WHERE symbol=?':''} ORDER BY id DESC LIMIT 100`).all(...(symbol?[symbol]:[]));
