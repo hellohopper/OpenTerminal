@@ -19,12 +19,19 @@ struct TerminalTabs: View {
         }.task(id: phase) {
             guard phase == .active else { return }
             await model.registerExistingPush()
+        }.task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                await model.researchInbox.refreshAndUpload()
+                do { try await Task.sleep(for: .seconds(30)) } catch { break }
+            }
         }
     }
 }
 private struct TerminalPage<Content: View>: View {
     @EnvironmentObject private var model: TerminalModel
     @ViewState<Bool> private var settings = false
+    @ViewState<Bool> private var inbox = false
     let title: String
     let content: Content
     init(title: String, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
@@ -39,6 +46,8 @@ private struct TerminalPage<Content: View>: View {
                 }
                 .toolbar { ToolbarItem(placement: .primaryAction) { Button { settings = true } label: { Label("Settings", systemImage: "gearshape") } } }
                 .safeAreaInset(edge:.bottom){if let updated=model.lastUpdated{Text("Last updated \(updated.formatted(date:.omitted,time:.shortened))").font(.caption).foregroundStyle(.secondary).padding(.vertical,4)}}
+                .toolbar { ToolbarItem(placement: .primaryAction) { Button("Research inbox") { inbox = true } } }
+                .sheet(isPresented: $inbox) { InboxView(terminal: model).id(model.sessionID) }
                 .sheet(isPresented: $settings) { SettingsView() }
         }
     }
@@ -54,6 +63,7 @@ private struct TodayView: View {
                 Section("Headlines") { ForEach(briefing.headlines.prefix(5)) { item in if let url = item.url { Link(item.title, destination: url) } } }
                 if !briefing.warnings.isEmpty { Section("Data coverage") { ForEach(briefing.warnings, id: \.self) { Text($0).font(.callout).foregroundStyle(.secondary) } } }
             } else if !model.loadingSections.contains(.briefing) && model.sectionErrors[.briefing] == nil { Section { Text("Add symbols to your watchlist and pull to refresh your briefing.") } }
+            Section { NativeResearchTasks(terminal: model).id(model.sessionID) }
             Section("Your holdings") {
                 if let account = model.selectedPortfolio { LabeledContent("Portfolio account", value: account.name) }
                 else if !model.loadingSections.contains(.holdings) { Text("No portfolio selected.").foregroundStyle(.secondary) }

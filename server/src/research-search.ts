@@ -1,5 +1,5 @@
 import {z} from 'zod';import type {ResearchEntry} from './research-hub.js';
-export const searchKinds=['journal','thesis','valuation-scenario','filing-document','filing-annotation','earnings-review'] as const;
+export const searchKinds=['decision','research-inbox','opportunity','earnings-expectation','journal','thesis','valuation-scenario','filing-document','filing-annotation','earnings-review'] as const;
 const date=z.string().refine(v=>v===''||/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v,'Invalid date');
 export const searchSchema=z.object({q:z.string().trim().min(1).max(200).refine(v=>v.split(/\s+/).length<=8,'Use at most eight keywords.'),symbol:z.string().max(20).default(''),kind:z.enum(['',...searchKinds]).default(''),from:date.default(''),to:date.default(''),offset:z.coerce.number().int().min(0).max(20000).default(0)}).refine(v=>!v.from||!v.to||v.from<=v.to,'Start date must precede end date.');
 const norm=(s:string)=>s.normalize('NFKC').toLowerCase();

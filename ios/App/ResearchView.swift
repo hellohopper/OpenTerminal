@@ -13,6 +13,7 @@ private struct ResearchContent: View {
     @StateObject private var research: ResearchModel
     @Environment(\.dismiss) private var dismiss
     @ViewState<Bool> private var leaving = false
+    @ViewState<Bool> private var opportunity = false
     @ViewState<JournalEntry?> private var deleting = nil
     let isModal: Bool
     init(terminal: TerminalModel, symbol: String, isModal: Bool) {
@@ -40,6 +41,10 @@ private struct ResearchContent: View {
                         .frame(height: 220).chartYScale(domain: .automatic(includesZero: false))
                         .accessibilityLabel("\(research.symbol) closing prices, \(research.range)")
                 }
+            }
+            Section("Opportunity checklist") {
+                Button("Edit opportunity") { opportunity = true }
+                Text("Changes and earnings expectations are available in Full company research.").font(.caption).foregroundStyle(.secondary)
             }
             Section("News") {
                 status(.news)
@@ -82,12 +87,14 @@ private struct ResearchContent: View {
                 Button(LocalizedStringKey(research.saving ? "Saving…" : "Save note")) { Task { await research.saveNote() } }.disabled(research.saving || research.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if let error = research.saveError { Text(error).foregroundStyle(.orange) }
                 if let message = research.message { Text(message).foregroundStyle(.secondary) }
-                if research.hasDraft { Text("Draft kept in memory until sign-out or the app closes.").font(.caption).foregroundStyle(.secondary) }
+                if research.hasDraft { Button("Keep offline in inbox") { research.queueDraft() }.disabled(research.saving) }
+                if research.hasDraft { Text("Draft saved on this device until sign-out.").font(.caption).foregroundStyle(.secondary) }
             }
             if let server = terminal.server {
                 Section { Link("Full company research", destination: server.researchURL(symbol: research.symbol)); ShareLink("Share research link", item: server.researchURL(symbol: research.symbol)) }
             }
         }.navigationTitle(research.symbol)
+            .sheet(isPresented: $opportunity) { OpportunityEditor(terminal: terminal, symbol: research.symbol) }
             .refreshable { await research.refresh() }
             .task { await research.refreshOverview() }
             .task(id: research.range) { await research.load(.chart) }
@@ -102,7 +109,7 @@ private struct ResearchContent: View {
                 Button("Keep draft and leave") { dismiss() }
                 if !research.saving { Button("Discard draft and leave", role: .destructive) { research.discardDraft(); dismiss() } }
                 Button("Stay", role: .cancel) {}
-            } message: { Text(LocalizedStringKey(research.saving ? "Your note is still saving. Newer edits will remain in memory." : "Your draft will remain in memory. It is cleared on sign-out or when the app closes.")) }
+            } message: { Text(LocalizedStringKey(research.saving ? "Your note is still saving. Newer edits remain saved on this device." : "Your draft is saved on this device and cleared on sign-out.")) }
             .alert("Delete research note?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 Button("Delete note", role: .destructive) {
                     if let note = deleting { Task { await research.deleteNote(note) } }
@@ -121,5 +128,59 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+
+private struct OpportunityEditor: View {
+    @StateObject private var model: OpportunityModel
+    @Environment(\.dismiss) private var dismiss
+    @ViewState<String?> private var confirmation = nil
+    init(terminal: TerminalModel, symbol: String) {
+        _model = StateObject(wrappedValue: OpportunityModel(terminal: terminal, symbol: symbol))
+    }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("One shared opportunity card per company. Buy ranges are your assumptions, not trading instructions. Links refer to saved research.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if model.busy { ProgressView("Loading…") }
+                    if let error = model.error { Text(error).foregroundStyle(.orange) }
+                    if let message = model.message { Text(message).foregroundStyle(.secondary) }
+                    Button("Reload saved card") { if model.dirty { confirmation = "reload" } else { Task { await model.reload() } } }.disabled(model.busy)
+                }
+                if model.loaded {
+                    Section("Research status") {
+                        Picker("Research status", selection: $model.draft.status) {
+                            Text("To research").tag("research"); Text("Waiting for price").tag("price")
+                            Text("Waiting for earnings").tag("earnings"); Text("Excluded for now").tag("excluded")
+                        }
+                        TextField("Why I am watching", text: $model.draft.reason, axis: .vertical).lineLimit(3...8)
+                        TextField("Next catalyst", text: $model.draft.catalyst, axis: .vertical)
+                        TextField("Review date (YYYY-MM-DD)", text: Binding(get: { model.draft.reviewDate ?? "" }, set: { model.draft.reviewDate = $0.isEmpty ? nil : $0 }))
+                    }.disabled(model.busy)
+                    Section("Expected range") {
+                        TextField("Buy range low", value: $model.draft.buyLow, format: .number)
+                        TextField("Buy range high", value: $model.draft.buyHigh, format: .number)
+                        Picker("Currency", selection: $model.draft.currency) { ForEach(["USD","EUR","GBP","JPY","CHF","CAD","AUD","CNY","HKD"], id: \.self) { Text($0) } }
+                        Text("Saved thesis and valuation links are preserved. Manage links in Full company research.").font(.caption).foregroundStyle(.secondary)
+                    }.disabled(model.busy)
+                    Section {
+                        Button("Save opportunity") { Task { await model.save() } }.disabled(model.busy)
+                        if model.recordId != nil { Button("Delete opportunity", role: .destructive) { confirmation = "delete" }.disabled(model.busy) }
+                    }
+                }
+            }.navigationTitle(model.symbol + " · " + nativeText("Opportunity"))
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { if model.dirty { confirmation = "leave" } else { dismiss() } }.disabled(model.busy) } }
+                .task { if !model.loaded { await model.reload() } }
+                .interactiveDismissDisabled(model.dirty || model.busy)
+                .confirmationDialog("Confirm opportunity action", isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }), titleVisibility: .visible) {
+                    if confirmation == "reload" { Button("Replace unsaved edits with the latest saved card?", role: .destructive) { Task { await model.reload() }; confirmation = nil } }
+                    if confirmation == "delete" { Button("Delete this shared opportunity card?", role: .destructive) { Task { await model.remove() }; confirmation = nil } }
+                    if confirmation == "leave" { Button("Discard draft and leave", role: .destructive) { confirmation = nil; dismiss() } }
+                    Button("Cancel", role: .cancel) { confirmation = nil }
+                }
+        }
     }
 }
