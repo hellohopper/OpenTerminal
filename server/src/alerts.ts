@@ -143,16 +143,19 @@ export async function evaluateAlerts(
     return fired;
   })();
 }
+/** `error` is set when this check could not evaluate every rule, so 0 triggered is not "all clear". */
+export type AlertCheck = {
+  triggered: number;
+  deferred: boolean;
+  error: string | null;
+};
 export function createAlertMonitor(
   loadQuotes: (symbols: string[], signal: AbortSignal) => Promise<Quote[]>,
   intervalMs = ALERT_INTERVAL_MS,
 ) {
   let timer: ReturnType<typeof setInterval> | undefined;
   let controller: AbortController | undefined;
-  let inFlight: Promise<{
-    triggered: number;
-    deferred: boolean;
-  }> | null = null;
+  let inFlight: Promise<AlertCheck> | null = null;
   let lastStarted = 0;
   let lastCheckedAt: string | null = null;
   let lastError: string | null = null;
@@ -168,7 +171,7 @@ export function createAlertMonitor(
       ? new Date(lastStarted + intervalMs).toISOString()
       : null,
   });
-  function check(): Promise<{ triggered: number; deferred: boolean }> {
+  function check(): Promise<AlertCheck> {
     if (inFlight) return inFlight;
     controller = new AbortController();
     const signal = AbortSignal.any([
@@ -179,9 +182,9 @@ export function createAlertMonitor(
       let checked = false;
       try {
         const rules = await activeAlerts();
-        if (!rules.length) return { triggered: 0, deferred: false };
+        if (!rules.length) return { triggered: 0, deferred: false, error: null };
         if (lastStarted && Date.now() - lastStarted < intervalMs)
-          return { triggered: 0, deferred: true };
+          return { triggered: 0, deferred: true, error: null };
         lastStarted = Date.now();
         checked = true;
         const symbols = [...new Set(rules.map((r) => r.symbol))];
@@ -200,11 +203,12 @@ export function createAlertMonitor(
         return {
           triggered: await evaluateAlerts(rules, quotes),
           deferred: false,
+          error: lastError,
         };
       } catch {
         lastError =
           "Quote refresh or database check failed. Active alerts will be retried.";
-        return { triggered: 0, deferred: false };
+        return { triggered: 0, deferred: false, error: lastError };
       } finally {
         if (checked) lastCheckedAt = new Date().toISOString();
         inFlight = null;
