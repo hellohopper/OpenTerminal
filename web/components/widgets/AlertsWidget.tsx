@@ -111,7 +111,7 @@ export default function AlertsWidget({ initialSymbol }: { initialSymbol?: string
   });
   const check = useMutation({
     mutationFn: () =>
-      apiPost<{ triggered: number; deferred: boolean }>(
+      apiPost<{ triggered: number; deferred: boolean; error: string | null }>(
         "/api/alerts/check",
         {},
       ),
@@ -121,7 +121,9 @@ export default function AlertsWidget({ initialSymbol }: { initialSymbol?: string
       setMessage(
         result.deferred
           ? "A recent check already ran. The next scheduled check will include your changes."
-          : `Check complete: ${result.triggered} alert(s) triggered. See monitor status for missing feeds.`,
+          : result.error
+            ? `Check incomplete: ${result.triggered} alert(s) triggered. ${result.error}`
+            : `Check complete: ${result.triggered} alert(s) triggered.`,
       );
     },
     onError: (err) => setMessage(err.message),

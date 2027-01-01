@@ -190,13 +190,23 @@ describe("background alert monitor", () => {
       .mockResolvedValue([quote()]);
     const monitor = alerts.createAlertMonitor(load);
     monitors.push(monitor);
-    await monitor.check();
+    const failed = await monitor.check();
+    expect(failed).toMatchObject({ triggered: 0, deferred: false });
+    expect(failed.error).toContain("failed");
     expect(await alerts.activeAlerts()).toHaveLength(1);
     expect(monitor.status().lastError).toContain("failed");
-    expect((await monitor.check()).deferred).toBe(true);
+    expect(await monitor.check()).toEqual({
+      triggered: 0,
+      deferred: true,
+      error: null,
+    });
     expect(load).toHaveBeenCalledTimes(1);
     clock += 15001;
-    await monitor.check();
+    expect(await monitor.check()).toEqual({
+      triggered: 1,
+      deferred: false,
+      error: null,
+    });
     expect(await history()).toHaveLength(1);
     expect(monitor.status().lastError).toBeNull();
   });
@@ -204,7 +214,7 @@ describe("background alert monitor", () => {
     await create("CHANGE_ABOVE", 1);
     const monitor = alerts.createAlertMonitor(async () => [quote(100, null)]);
     monitors.push(monitor);
-    await monitor.check();
+    expect((await monitor.check()).error).toContain("unavailable for AAPL");
     expect(await history()).toHaveLength(0);
     expect(monitor.status().missingSymbols).toEqual(["AAPL"]);
   });
